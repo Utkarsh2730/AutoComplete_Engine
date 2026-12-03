@@ -7,6 +7,7 @@ import os
 import tempfile
 import threading
 
+import server as server_file
 import storage
 import api.index as online
 from engine import Engine, add_missing, add_missing_keys, load_pairs, load_sentences, split_sentences
@@ -396,6 +397,23 @@ def test_damaged_files():
         assert storage.good_counts(counts) == {"help": 1000000, "held": 1000000, "helm": 1}
 
 
+def test_startup_messages():
+    def missing_file(path):
+        raise FileNotFoundError(2, "missing", "words.tsv")
+
+    def wrong_encoding(path):
+        raise UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")
+
+    real_engine = server_file.Engine
+    for broken, message in [(missing_file, "words.tsv"), (wrong_encoding, "UTF-8")]:
+        server_file.Engine = broken
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            server_file.main()
+        server_file.Engine = real_engine
+        assert message in output.getvalue()
+
+
 def test_failed_save():
     with tempfile.TemporaryDirectory() as folder:
         engine = Engine(os.path.join(folder, "missing", "picks.json"))
@@ -571,6 +589,7 @@ def run_all():
     test_extra_blocked_words()
     test_hinglish()
     test_damaged_files()
+    test_startup_messages()
     test_failed_save()
     test_server()
     test_online()

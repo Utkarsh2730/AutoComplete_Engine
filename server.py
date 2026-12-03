@@ -182,7 +182,14 @@ def make_server(engine, port):
 
 def main():
     print("Loading words...")
-    engine = Engine(file_path("picks.json"))
+    try:
+        engine = Engine(file_path("picks.json"))
+    except OSError as error:
+        print("Could not open a data file:", error.filename)
+        return
+    except UnicodeDecodeError:
+        print("A data file is not saved as UTF-8 text, so the words could not be loaded.")
+        return
     try:
         server = make_server(engine, PORT)
     except OSError:

@@ -109,6 +109,10 @@ function caretMoved() {
   if (placeInText() !== lastAsked) update();
 }
 
+function showSearching(mine) {
+  if (mine === latest) showStatus('Searching...', false);
+}
+
 async function update() {
   latest = latest + 1;
   const mine = latest;
@@ -116,7 +120,7 @@ async function update() {
   waiting = true;
   enterWaiting = false;
   clearOldResults();
-  const slow = setTimeout(() => showStatus('Searching...', false), 200);
+  const slow = setTimeout(() => showSearching(mine), 200);
   try {
     const data = await ask('/suggest');
     if (mine !== latest) return;
@@ -306,7 +310,7 @@ byId('compare').onclick = async () => {
     );
     byId('result').hidden = false;
   } catch (error) {
-    showError();
+    if (mine === latest) showError();
   }
 };
 
@@ -324,7 +328,7 @@ byId('showAll').onclick = async () => {
     if (data.words.length === 0) byId('all').append(make('div', 'No matches.'));
     byId('all').hidden = false;
   } catch (error) {
-    showError();
+    if (mine === latest) showError();
   }
 };
 
