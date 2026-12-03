@@ -1,8 +1,23 @@
 {
   "framework": null,
+  "regions": ["bom1"],
   "rewrites": [
     { "source": "/suggest", "destination": "/api/index?route=suggest" },
     { "source": "/all", "destination": "/api/index?route=all" },
     { "source": "/compare", "destination": "/api/index?route=compare" }
+  ],
+  "redirects": [
+    { "source": "/:file(.*\\.(?:py|tsv|txt))", "destination": "/", "permanent": false },
+    { "source": "/.python-version", "destination": "/", "permanent": false }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
   ]
 }

@@ -25,7 +25,7 @@
 </div>
 <p id="note"></p>
 
-<label for="box">Type a word or a sentence. Tab accepts the first suggestion, Enter saves the sentence.</label>
+<label for="box">Type a word or a sentence. Tab accepts the first suggestion<span id="enterNote" hidden>, Enter saves the sentence</span>.</label>
 <input id="box" type="text" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus>
 <p id="status" role="status"></p>
 
@@ -56,7 +56,7 @@
 </div>
 <div id="result" hidden></div>
 <div id="all" tabindex="0" aria-label="All matches" hidden></div>
-<button id="reset">Reset picks</button>
+<button id="reset" hidden>Reset picks</button>
 
 <script src="/script.js"></script>
 </body>

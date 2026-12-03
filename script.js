@@ -3,11 +3,16 @@ const NOTES = {
   hinglish: 'Our own Hinglish list with estimated scores.'
 };
 const EDGES = '.,!?;:()"\'“”‘’';
+const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const WAIT_LIMIT = 15000;
 const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 let firstSuggestion = '';
 let latest = 0;
 let lastAsked = '';
 let learning = false;
+let waiting = false;
+let tabWaiting = 0;
+let shownFor = 0;
 let canLearn = true;
 
 function byId(id) {
@@ -46,7 +51,10 @@ async function ask(path, extra) {
     size: byId('size').value
   });
   for (const name in extra) query.set(name, extra[name]);
-  const reply = await fetch(path + '?' + query, { headers: { 'X-Autocomplete': 'yes' } });
+  const reply = await fetch(path + '?' + query, {
+    headers: { 'X-Autocomplete': 'yes' },
+    signal: AbortSignal.timeout(WAIT_LIMIT)
+  });
   if (!reply.ok) throw new Error('The server said ' + reply.status);
   return reply.json();
 }
@@ -57,7 +65,8 @@ function showStatus(text, isError) {
 }
 
 function showError() {
-  showStatus('No answer from the server. Check that server.py is still running.', true);
+  const advice = LOCAL ? 'Check that server.py is still running.' : 'Check your internet connection and try again.';
+  showStatus('No answer from the server. ' + advice, true);
 }
 
 function make(tag, text) {
@@ -97,6 +106,7 @@ async function update() {
   latest = latest + 1;
   const mine = latest;
   lastAsked = placeInText();
+  waiting = true;
   clearOldResults();
   const slow = setTimeout(() => showStatus('Searching...', false), 200);
   try {
@@ -105,12 +115,17 @@ async function update() {
     showStatus('', false);
     canLearn = data.learning;
     byId('reset').hidden = !canLearn;
+    byId('enterNote').hidden = !canLearn;
+    waiting = false;
+    shownFor = mine;
     showSuggestions(data);
     showFixes(data.corrections);
     showNext(data.next);
     showSaved(data);
+    if (tabWaiting === mine) acceptFirst();
   } catch (error) {
     if (mine === latest) {
+      waiting = false;
       clearSuggestions();
       showError();
     }
@@ -146,7 +161,28 @@ function emptyMessage(data) {
   return 'Choose a next word below, or keep typing.';
 }
 
+function canUse(word) {
+  const typed = currentWord();
+  return shownFor === latest || (typed !== '' && word.startsWith(typed));
+}
+
+function useWord(word) {
+  if (canUse(word)) finishWord(word);
+  else byId('box').focus();
+}
+
+function acceptFirst() {
+  const typed = currentWord();
+  if (typed === '' || !firstSuggestion.startsWith(typed)) return false;
+  finishWord(firstSuggestion);
+  return true;
+}
+
 async function pick(word) {
+  if (!canUse(word)) {
+    byId('box').focus();
+    return;
+  }
   finishWord(word);
   if (!canLearn) return;
   try {
@@ -175,7 +211,7 @@ function showFixes(words) {
   byId('fixes').replaceChildren();
   for (const word of words) {
     const button = make('button', word);
-    button.onclick = () => finishWord(word);
+    button.onclick = () => useWord(word);
     byId('fixes').append(button);
   }
 }
@@ -191,7 +227,7 @@ function showNext(items) {
   let fromStart = false;
   for (const item of items) {
     const button = make('button', item.word + (item.learned ? ' (learned)' : ''));
-    button.onclick = () => finishWord(item.word);
+    button.onclick = () => useWord(item.word);
     byId('next').append(button);
     if (!item.learned) fromStart = true;
   }
@@ -290,10 +326,12 @@ byId('box').addEventListener('keydown', event => {
   if (event.isComposing) return;
   if (event.key === 'Enter' && !event.repeat) learn();
   if (event.key === 'Tab' && !event.shiftKey) {
-    const typed = currentWord();
-    if (typed === '' || !firstSuggestion.startsWith(typed)) return;
-    event.preventDefault();
-    finishWord(firstSuggestion);
+    if (waiting && currentWord() !== '') {
+      event.preventDefault();
+      tabWaiting = latest;
+    } else if (acceptFirst()) {
+      event.preventDefault();
+    }
   }
 });
 
