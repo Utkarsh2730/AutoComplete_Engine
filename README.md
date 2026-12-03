@@ -2,6 +2,8 @@
 
 An offline autocomplete demo. Type a few letters and it finds every word that begins with them, shows the most popular first, and reports how much work was saved compared with checking every word. It uses a trie (a tree of letters) written by hand in Python.
 
+**Live demo:** https://autocomplete-engine-tawny.vercel.app (learning is off online; run it locally for every feature)
+
 ## How to run
 
 You need Python 3. Nothing else has to be installed.
