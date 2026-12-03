@@ -8,7 +8,10 @@
 </head>
 <body>
 <h1>Autocomplete Engine</h1>
+<p id="tagline">Finds the right words as you type, without checking the whole list.</p>
 
+<main>
+<div id="typing">
 <div id="choices">
   <label>Language
     <select id="lang">
@@ -43,6 +46,10 @@
   </section>
 </div>
 
+</div>
+
+<div id="proof">
+<h2>Work saved</h2>
 <div id="saved">
   <div><strong id="matches">0</strong><span>matches</span></div>
   <div><strong id="skipped">0</strong><span>words never looked at</span></div>
@@ -57,6 +64,8 @@
 <div id="result" hidden></div>
 <div id="all" tabindex="0" aria-label="All matches" hidden></div>
 <button id="reset" hidden>Reset picks</button>
+</div>
+</main>
 
 <script src="/script.js"></script>
 </body>

@@ -152,7 +152,7 @@ def load_words(path, blocked_path=None, extra_path=None):
     if blocked_path:
         blocked = load_blocked(blocked_path)
     if extra_path:
-        blocked = blocked | load_blocked(extra_path)
+        blocked = blocked.union(load_blocked(extra_path))
     scores = {}
     with open(path, encoding="utf-8-sig") as file:
         for line in file:

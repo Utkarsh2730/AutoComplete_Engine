@@ -129,7 +129,10 @@ def load_sentences(path, blocked):
 
 
 def heaviest_first(weights):
-    return sorted(weights, key=lambda word: (-weights[word], word))
+    words = []
+    for word, weight in sorted(weights.items(), key=by_popularity):
+        words.append(word)
+    return words
 
 
 class WordList:
@@ -169,8 +172,13 @@ class WordList:
         return found
 
     def can_learn(self, word):
-        return (is_letters(word) and MIN_LETTERS <= len(word) <= MAX_LETTERS
-                and word not in self.blocked and not self.near_blocked(word))
+        if not is_letters(word):
+            return False
+        if len(word) < MIN_LETTERS or len(word) > MAX_LETTERS:
+            return False
+        if word in self.blocked or self.near_blocked(word):
+            return False
+        return True
 
     def near_blocked(self, word):
         shape = squeeze(word)
@@ -200,7 +208,8 @@ class WordList:
         return word in self.big.scores or self.can_learn(word)
 
     def check_words(self, text):
-        counted, skipped = False, False
+        counted = False
+        skipped = False
         for word in split_words(text):
             if self.can_count(word):
                 counted = True
@@ -237,6 +246,14 @@ class WordList:
             self.small.add_word(word, LEARNED_SCORE)
         return True
 
+    def add_likely(self, found, seen, weights, min_weight, learned):
+        for word in heaviest_first(weights):
+            if weights[word] < min_weight:
+                continue
+            if word in self.big.scores and word not in seen:
+                found.append({"word": word, "learned": learned})
+                seen.add(word)
+
     def likely_words(self, before, min_weight):
         found = []
         seen = set()
@@ -244,16 +261,13 @@ class WordList:
             if len(before) < size:
                 continue
             key = " ".join(before[-size:])
-            for word in heaviest_first(self.pairs.get(key, {})):
-                if word in self.big.scores and word not in seen:
-                    found.append({"word": word, "learned": True})
-                    seen.add(word)
-            starter = self.starter_pairs.get(key, {})
-            for word in heaviest_first(starter):
-                strong = size == 2 or starter[word] >= min_weight
-                if strong and word in self.big.scores and word not in seen:
-                    found.append({"word": word, "learned": False})
-                    seen.add(word)
+            learned_pairs = self.pairs.get(key, {})
+            starter_pairs = self.starter_pairs.get(key, {})
+            needed = 1
+            if size == 1:
+                needed = min_weight
+            self.add_likely(found, seen, learned_pairs, 1, True)
+            self.add_likely(found, seen, starter_pairs, needed, False)
         return found
 
     def next_words(self, before):
@@ -270,8 +284,8 @@ class WordList:
     def suggest(self, trie, before, prefix):
         top = trie.search(prefix)[0]
         fitting = self.fitting_words(trie, before, prefix)
-        result = list(fitting)
-        for word in top:
+        result = []
+        for word in fitting + top:
             if word not in result:
                 result.append(word)
         return result[:TOP], fitting
@@ -318,7 +332,7 @@ class Engine:
         self.lock = threading.Lock()
         blocked_path = file_path("blocked.txt")
         extra_path = file_path("blocked_extra.txt")
-        blocked = load_blocked(blocked_path) | load_blocked(extra_path)
+        blocked = load_blocked(blocked_path).union(load_blocked(extra_path))
         english = load_words(file_path("words.tsv"), blocked_path, extra_path)
         extra = load_words(file_path("predicted_words.tsv"), blocked_path, extra_path)
         english = add_missing(english, extra)

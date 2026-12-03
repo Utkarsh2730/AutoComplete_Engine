@@ -23,7 +23,8 @@ PAGES = {
 def timed(function, prefix):
     start = time.perf_counter()
     result = function(prefix)
-    return result, (time.perf_counter() - start) * 1000
+    seconds = time.perf_counter() - start
+    return result, seconds * 1000
 
 
 def clean(text, limit):
@@ -88,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def own_address(self):
         port = str(self.server.server_port)
-        return self.headers.get("Host") in [HOST + ":" + port, "localhost:" + port]
+        our_addresses = [HOST + ":" + port, "localhost:" + port]
+        return self.headers.get("Host") in our_addresses
 
     def get(self, name, default=""):
         return self.query.get(name, [default])[0]
@@ -122,16 +124,21 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def suggest(self, word_list, trie, prefix):
-        top, matches, steps, fitting = [], 0, 0, []
-        before = split_sentences(clean(self.get("previous"), MAX_SENTENCE))[-1]
+        top = []
+        fitting = []
+        matches = 0
+        steps = 0
+        previous = clean(self.get("previous"), MAX_SENTENCE)
+        before = split_sentences(previous)[-1]
         if prefix != "":
-            _, matches, steps = trie.search(prefix)
+            usual, matches, steps = trie.search(prefix)
             top, fitting = word_list.suggest(trie, before, prefix)
         corrections = trie.corrections(prefix)
         next_words = []
-        if prefix == "" and before:
+        if prefix == "" and before != []:
             next_words = word_list.next_words(before)
-        picks, learned = {}, []
+        picks = {}
+        learned = []
         for word in top:
             picks[word] = word_list.clicks(word)
             if word_list.is_learned(word):
@@ -143,10 +150,12 @@ class Handler(BaseHTTPRequestHandler):
                 "learning": self.learning}
 
     def compare(self, trie, prefix):
-        (fast, _, steps), fast_ms = timed(trie.search, prefix)
-        (slow, _), slow_ms = timed(trie.full_scan, prefix)
-        return {"trieMs": fast_ms, "scanMs": slow_ms, "steps": steps,
-                "total": len(trie.scores), "same": fast == slow}
+        trie_result, trie_ms = timed(trie.search, prefix)
+        scan_result, scan_ms = timed(trie.full_scan, prefix)
+        trie_top, matches, steps = trie_result
+        scan_top, scan_matches = scan_result
+        return {"trieMs": trie_ms, "scanMs": scan_ms, "steps": steps,
+                "total": len(trie.scores), "same": trie_top == scan_top}
 
     def send_page(self, path):
         name, content_type = PAGES[path]

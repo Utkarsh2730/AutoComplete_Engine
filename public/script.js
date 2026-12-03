@@ -10,7 +10,7 @@ const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'E
 let firstSuggestion = '';
 let latest = 0;
 let lastAsked = '';
-let learning = false;
+let sending = false;
 let waiting = false;
 let tabWaiting = 0;
 let enterWaiting = false;
@@ -41,7 +41,10 @@ function currentWord() {
 
 function previousWords() {
   const words = byId('box').value.slice(0, findWord().partStart).split(/\s/);
-  const complete = words.filter(word => word !== '');
+  const complete = [];
+  for (const word of words) {
+    if (word !== '') complete.push(word);
+  }
   return complete.slice(-2).join(' ');
 }
 
@@ -63,11 +66,13 @@ async function ask(path, extra) {
 
 function showStatus(text, isError) {
   byId('status').textContent = text;
-  byId('status').className = isError ? 'error' : '';
+  byId('status').className = '';
+  if (isError) byId('status').className = 'error';
 }
 
 function showError() {
-  const advice = LOCAL ? 'Check that server.py is still running.' : 'Check your internet connection and try again.';
+  let advice = 'Check your internet connection and try again.';
+  if (LOCAL) advice = 'Check that server.py is still running.';
   showStatus('No answer from the server. ' + advice, true);
 }
 
@@ -139,7 +144,8 @@ async function update() {
 
 function showSuggestions(data) {
   const typed = currentWord();
-  firstSuggestion = data.suggestions.length > 0 ? data.suggestions[0] : '';
+  firstSuggestion = '';
+  if (data.suggestions.length > 0) firstSuggestion = data.suggestions[0];
   const list = byId('list');
   list.replaceChildren();
   for (const word of data.suggestions) {
@@ -216,7 +222,8 @@ function finishWord(word) {
   if (after === '') after = ' ';
   byId('box').value = before + after;
   const spaceAt = (before + after).indexOf(' ', before.length);
-  const caret = spaceAt === -1 ? (before + after).length : spaceAt + 1;
+  let caret = (before + after).length;
+  if (spaceAt !== -1) caret = spaceAt + 1;
   byId('box').focus();
   byId('box').setSelectionRange(caret, caret);
   return update();
@@ -242,26 +249,40 @@ function showNext(items) {
   byId('next').replaceChildren();
   let fromStart = false;
   for (const item of items) {
-    const button = make('button', item.word + (item.learned ? ' (learned)' : ''));
+    let label = item.word;
+    if (item.learned) label = label + ' (learned)';
+    const button = make('button', label);
     button.onclick = () => useWord(item.word);
     byId('next').append(button);
     if (!item.learned) fromStart = true;
   }
-  byId('nextNote').textContent = fromStart
-    ? startNote()
-    : 'Learned from sentences you entered.';
+  let note = 'Learned from sentences you entered.';
+  if (fromStart) note = startNote();
+  byId('nextNote').textContent = note;
 }
 
 function showSaved(data) {
   const typed = currentWord();
-  const skipped = typed === '' ? 0 : data.total - data.matches;
+  let skipped = 0;
+  if (typed !== '') skipped = data.total - data.matches;
   byId('matches').textContent = data.matches.toLocaleString('en-US');
   byId('skipped').textContent = skipped.toLocaleString('en-US');
   byId('steps').textContent = data.steps;
-  const found = data.matches > 0 ? data.steps : data.steps - 1;
-  const path = ['start'].concat(typed.slice(0, Math.max(found, 0)).split('')).join(' → ');
-  const missing = data.matches > 0 ? '' : ' (next letter not found)';
-  byId('path').textContent = typed === '' ? '' : 'Path: ' + path + missing;
+  showPath(typed, data);
+}
+
+function showPath(typed, data) {
+  byId('path').textContent = '';
+  if (typed === '') return;
+  let found = data.steps;
+  let ending = '';
+  if (data.matches === 0) {
+    found = data.steps - 1;
+    ending = ' (next letter not found)';
+  }
+  let path = 'Path: start';
+  for (let i = 0; i < found; i = i + 1) path = path + ' → ' + typed[i];
+  byId('path').textContent = path + ending;
 }
 
 byId('compare').onclick = async () => {
@@ -273,13 +294,15 @@ byId('compare').onclick = async () => {
   try {
     const data = await ask('/compare');
     if (mine !== latest) return;
+    let same = 'NO';
+    if (data.same) same = 'yes';
     const times = Math.round(data.scanMs / Math.max(data.trieMs, 0.0001));
     byId('result').replaceChildren(
       make('p', 'Trie was about ' + times.toLocaleString('en-US') + 'x faster'),
       make('p', 'Trie: ' + data.trieMs.toFixed(4) + ' ms (' + data.steps + ' steps)'),
       make('p', 'Check every word: ' + data.scanMs.toFixed(2) + ' ms (' +
                 data.total.toLocaleString('en-US') + ' words)'),
-      make('p', 'Same suggestions: ' + (data.same ? 'yes' : 'NO'))
+      make('p', 'Same suggestions: ' + same)
     );
     byId('result').hidden = false;
   } catch (error) {
@@ -319,12 +342,12 @@ byId('reset').onclick = async () => {
 
 async function learn() {
   const text = byId('box').value;
-  if (text.trim() === '' || learning) return;
+  if (text.trim() === '' || sending) return;
   if (!canLearn) {
     showStatus('Learning is off in the online version.', false);
     return;
   }
-  learning = true;
+  sending = true;
   try {
     const data = await ask('/learn', { text: text });
     if (byId('box').value === text) byId('box').value = '';
@@ -337,7 +360,7 @@ async function learn() {
   } catch (error) {
     showError();
   } finally {
-    learning = false;
+    sending = false;
   }
 }
 
