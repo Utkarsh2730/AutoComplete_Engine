@@ -1,0 +1,5 @@
+__pycache__/
+picks.json
+picks.json.tmp
+test_trie.py
+build_next_words.py

@@ -36,6 +36,11 @@ class Server(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    learning = True
+
+    def get_engine(self):
+        return self.server.engine
+
     def do_GET(self):
         try:
             self.answer()
@@ -57,14 +62,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in PAGES:
             self.send_page(url.path)
             return
-        if url.path in CHANGES and self.headers.get("X-Autocomplete") != "yes":
+        allowed = self.learning and self.headers.get("X-Autocomplete") == "yes"
+        if url.path in CHANGES and not allowed:
             self.send_error(403)
             return
         lang = self.get("lang", "english")
-        if lang not in self.server.engine.lists:
+        if lang not in self.get_engine().lists:
             self.send_error(400, "Unknown list")
             return
-        with self.server.engine.lock:
+        with self.get_engine().lock:
             data = self.find_answer(url.path, lang)
         if data is None:
             self.send_error(404)
@@ -79,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.query.get(name, [default])[0]
 
     def find_answer(self, path, lang):
-        engine = self.server.engine
+        engine = self.get_engine()
         word_list = engine.lists[lang]
         trie = word_list.choose_trie(self.get("size"))
         prefix = clean(self.get("prefix"), MAX_PREFIX)
@@ -124,7 +130,8 @@ class Handler(BaseHTTPRequestHandler):
         return {"suggestions": top, "matches": matches, "steps": steps,
                 "total": len(trie.scores), "picks": picks,
                 "corrections": corrections, "next": next_words,
-                "fitting": fitting, "learned": learned}
+                "fitting": fitting, "learned": learned,
+                "learning": self.learning}
 
     def compare(self, trie, prefix):
         (fast, _, steps), fast_ms = timed(trie.search, prefix)

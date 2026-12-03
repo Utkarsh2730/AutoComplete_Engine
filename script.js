@@ -8,6 +8,7 @@ let firstSuggestion = '';
 let latest = 0;
 let lastAsked = '';
 let learning = false;
+let canLearn = true;
 
 function byId(id) {
   return document.getElementById(id);
@@ -102,6 +103,8 @@ async function update() {
     const data = await ask('/suggest');
     if (mine !== latest) return;
     showStatus('', false);
+    canLearn = data.learning;
+    byId('reset').hidden = !canLearn;
     showSuggestions(data);
     showFixes(data.corrections);
     showNext(data.next);
@@ -145,6 +148,7 @@ function emptyMessage(data) {
 
 async function pick(word) {
   finishWord(word);
+  if (!canLearn) return;
   try {
     await ask('/pick', { word: word });
   } catch (error) {
@@ -262,6 +266,10 @@ byId('reset').onclick = async () => {
 async function learn() {
   const text = byId('box').value;
   if (text.trim() === '' || learning) return;
+  if (!canLearn) {
+    showStatus('Learning is off in the online version.', false);
+    return;
+  }
   learning = true;
   try {
     const data = await ask('/learn', { text: text });

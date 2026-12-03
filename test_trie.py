@@ -1,5 +1,6 @@
 import contextlib
 import http.client
+import http.server
 import io
 import json
 import os
@@ -7,6 +8,7 @@ import tempfile
 import threading
 
 import storage
+import api.index as online
 from engine import Engine, add_missing, add_missing_keys, load_pairs, load_sentences, split_sentences
 from server import clean, make_server
 from trie import TOP, Trie, load_words, one_change
@@ -455,6 +457,7 @@ def check_server(port):
     assert data == {"ok": True, "counted": True, "skipped": False, "newWords": ["grumbolt"]}
     data = ask(port, "/suggest?prefix=gru")[1]
     assert data["picks"]["grumbolt"] == 0 and data["learned"] == ["grumbolt"]
+    assert data["learning"] is True
     ask(port, "/pick?word=grumbolt")
     assert ask(port, "/suggest?prefix=gru")[1]["picks"]["grumbolt"] == 1
     for text in ["blowjob", "12345", "don't", "blowjobz", "...", ""]:
@@ -495,6 +498,35 @@ def test_server():
             server.server_close()
 
 
+def check_online(port):
+    assert ask(port, "/suggest?prefix=hel", {"Host": "demo.vercel.app"})[0] == 200
+    data = ask(port, "/suggest?prefix=hel")[1]
+    assert data["learning"] is False and data["matches"] == 102
+    assert data == ask(port, "/api/index?route=suggest&prefix=hel")[1]
+    assert data == ask(port, "/suggest?prefix=hel&route=suggest")[1]
+    assert len(ask(port, "/api/index?route=all&prefix=hel")[1]["words"]) == 102
+    assert ask(port, "/api/index?prefix=hel&route=compare")[1]["same"] is True
+    assert "accha" in ask(port, "/suggest?prefix=ac&lang=hinglish")[1]["suggestions"]
+    before = online.ENGINE.lists["english"].to_save()
+    for route in ["pick?word=help", "learn?text=zorblax%20zorblax", "reset"]:
+        assert ask(port, "/" + route)[0] == 403
+        assert ask(port, "/api/index?route=" + route.replace("?", "&"))[0] == 403
+    assert online.ENGINE.lists["english"].to_save() == before
+    for path in ["/server.py", "/api/index", "/api/index?route=../server.py", "/api/index?route=nope"]:
+        assert ask(port, path)[0] == 404, path
+    assert ask(port, "/suggest?lang=klingon")[0] == 400
+
+
+def test_online():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), online.handler)
+    threading.Thread(target=server.serve_forever).start()
+    try:
+        check_online(server.server_port)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def run_all():
     test_search_and_picks()
     test_odd_searches()
@@ -511,6 +543,7 @@ def run_all():
     test_hinglish()
     test_damaged_files()
     test_server()
+    test_online()
     print("All checks passed")
 
 

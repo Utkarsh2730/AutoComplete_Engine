@@ -16,6 +16,15 @@ Stop the server with Ctrl+C.
 
 Run `python test_trie.py` (on Mac: `python3 test_trie.py`). It takes about 12 seconds and prints "All checks passed". Your saved picks are not touched.
 
+## How to deploy on Vercel
+
+1. In Vercel, choose **Add New → Project** and import this repository.
+2. Keep the Framework Preset as **Other**, leave the build settings empty, and deploy.
+
+Nothing else is needed: `vercel.json` sends the searches to `api/index.py`, and `.python-version` sets Python 3.14.
+
+The online version has search, typo help, next words and Compare. Learning, picks and Reset are off there, because visitors would share one history and saved files are not kept. Run it locally to use them.
+
 ## How it meets the problem statement
 
 | Requirement | How |
@@ -46,6 +55,7 @@ For `hel`, the search takes 3 steps and finds 102 matches.
 | `storage.py` | Reads and writes `picks.json` |
 | `server.py` | The web server |
 | `index.html`, `style.css`, `script.js` | The page |
+| `api/index.py`, `vercel.json` | The online version |
 | `test_trie.py` | The tests |
 | `build_next_words.py` | Made `sentence_next.tsv` once; not needed to run the app |
 | `.tsv` and `.txt` files | Word data, next-word data and block lists |
@@ -59,6 +69,7 @@ For `hel`, the search takes 3 steps and finds 102 matches.
 - Everyone using the same computer shares one history.
 - The block list is not complete, and a harmless new word close to a blocked word is not learned.
 - Tested on a Mac only.
+- The speed numbers online depend on the host.
 
 ## Data credits
 

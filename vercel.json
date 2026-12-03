@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "rewrites": [
+    { "source": "/suggest", "destination": "/api/index?route=suggest" },
+    { "source": "/all", "destination": "/api/index?route=all" },
+    { "source": "/compare", "destination": "/api/index?route=compare" }
+  ]
+}
