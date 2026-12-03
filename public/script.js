@@ -1,6 +1,6 @@
 const NOTES = {
   english: 'English words with their popularity, plus words from PredictEd.',
-  hinglish: 'Our own Hinglish list with estimated scores.'
+  hinglish: 'My own Hinglish list with estimated scores.'
 };
 const EDGES = '.,!?;:()"\'“”‘’';
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -244,7 +244,7 @@ function showFixes(words) {
 }
 
 function startNote() {
-  if (byId('lang').value === 'hinglish') return 'From our own sample sentences, a basic starting set.';
+  if (byId('lang').value === 'hinglish') return 'From my own sample sentences, a basic starting set.';
   return 'Counted from Tatoeba sentences and PredictEd pairs, a basic starting set. Some look odd.';
 }
 
