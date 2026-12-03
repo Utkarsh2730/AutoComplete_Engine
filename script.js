@@ -1,0 +1,306 @@
+const NOTES = {
+  english: 'English words with their popularity, plus words from PredictEd.',
+  hinglish: 'Our own Hinglish list with estimated scores.'
+};
+const EDGES = '.,!?;:()"\'“”‘’';
+const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+let firstSuggestion = '';
+let latest = 0;
+let lastAsked = '';
+let learning = false;
+
+function byId(id) {
+  return document.getElementById(id);
+}
+
+function findWord() {
+  const text = byId('box').value;
+  const caret = byId('box').selectionStart;
+  let partStart = caret;
+  let end = caret;
+  while (partStart > 0 && text[partStart - 1].trim() !== '') partStart = partStart - 1;
+  while (end < text.length && text[end].trim() !== '') end = end + 1;
+  let start = partStart;
+  while (start < end && EDGES.includes(text[start])) start = start + 1;
+  while (end > start && EDGES.includes(text[end - 1])) end = end - 1;
+  return { partStart: partStart, start: start, end: end };
+}
+
+function currentWord() {
+  const place = findWord();
+  return byId('box').value.slice(place.start, place.end).toLowerCase();
+}
+
+function previousWords() {
+  const words = byId('box').value.slice(0, findWord().partStart).split(/\s/);
+  const complete = words.filter(word => word !== '');
+  return complete.slice(-2).join(' ');
+}
+
+async function ask(path, extra) {
+  const query = new URLSearchParams({
+    prefix: currentWord(),
+    previous: previousWords(),
+    lang: byId('lang').value,
+    size: byId('size').value
+  });
+  for (const name in extra) query.set(name, extra[name]);
+  const reply = await fetch(path + '?' + query, { headers: { 'X-Autocomplete': 'yes' } });
+  if (!reply.ok) throw new Error('The server said ' + reply.status);
+  return reply.json();
+}
+
+function showStatus(text, isError) {
+  byId('status').textContent = text;
+  byId('status').className = isError ? 'error' : '';
+}
+
+function showError() {
+  showStatus('No answer from the server. Check that server.py is still running.', true);
+}
+
+function make(tag, text) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+
+function clearOldResults() {
+  byId('result').hidden = true;
+  byId('result').replaceChildren();
+  byId('all').hidden = true;
+  byId('all').replaceChildren();
+}
+
+function clearSuggestions() {
+  lastAsked = '';
+  firstSuggestion = '';
+  byId('list').replaceChildren(make('p', 'No suggestions, because the server is not answering.'));
+  showFixes([]);
+  showNext([]);
+  byId('matches').textContent = '0';
+  byId('skipped').textContent = '0';
+  byId('steps').textContent = '0';
+  byId('path').textContent = '';
+}
+
+function placeInText() {
+  return previousWords() + '|' + currentWord();
+}
+
+function caretMoved() {
+  if (placeInText() !== lastAsked) update();
+}
+
+async function update() {
+  latest = latest + 1;
+  const mine = latest;
+  lastAsked = placeInText();
+  clearOldResults();
+  const slow = setTimeout(() => showStatus('Searching...', false), 200);
+  try {
+    const data = await ask('/suggest');
+    if (mine !== latest) return;
+    showStatus('', false);
+    showSuggestions(data);
+    showFixes(data.corrections);
+    showNext(data.next);
+    showSaved(data);
+  } catch (error) {
+    if (mine === latest) {
+      clearSuggestions();
+      showError();
+    }
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+function showSuggestions(data) {
+  const typed = currentWord();
+  firstSuggestion = data.suggestions.length > 0 ? data.suggestions[0] : '';
+  const list = byId('list');
+  list.replaceChildren();
+  for (const word of data.suggestions) {
+    const button = make('button', '');
+    button.append(make('b', word.slice(0, typed.length)), word.slice(typed.length));
+    if (data.fitting.includes(word)) {
+      button.append(make('small', '(fits the words before)'));
+    }
+    if (data.learned.includes(word)) button.append(make('small', '(learned)'));
+    const times = data.picks[word];
+    if (times > 0) button.append(make('small', '(picked ' + times + 'x)'));
+    button.onclick = () => pick(word);
+    list.append(button);
+  }
+  if (data.suggestions.length === 0) list.append(make('p', emptyMessage(data)));
+}
+
+function emptyMessage(data) {
+  if (currentWord() !== '') return 'No words start with these letters.';
+  if (previousWords() === '') return 'Suggestions will appear here. Try typing hel.';
+  if (data.next.length === 0) return 'No next word known yet. Keep typing.';
+  return 'Choose a next word below, or keep typing.';
+}
+
+async function pick(word) {
+  finishWord(word);
+  try {
+    await ask('/pick', { word: word });
+  } catch (error) {
+    showError();
+  }
+}
+
+function finishWord(word) {
+  const text = byId('box').value;
+  const place = findWord();
+  const before = text.slice(0, place.start) + word;
+  let after = text.slice(place.end);
+  if (after === '') after = ' ';
+  byId('box').value = before + after;
+  const spaceAt = (before + after).indexOf(' ', before.length);
+  const caret = spaceAt === -1 ? (before + after).length : spaceAt + 1;
+  byId('box').focus();
+  byId('box').setSelectionRange(caret, caret);
+  update();
+}
+
+function showFixes(words) {
+  byId('fixArea').hidden = words.length === 0;
+  byId('fixes').replaceChildren();
+  for (const word of words) {
+    const button = make('button', word);
+    button.onclick = () => finishWord(word);
+    byId('fixes').append(button);
+  }
+}
+
+function startNote() {
+  if (byId('lang').value === 'hinglish') return 'From our own sample sentences, a basic starting set.';
+  return 'Counted from Tatoeba sentences and PredictEd pairs, a basic starting set. Some look odd.';
+}
+
+function showNext(items) {
+  byId('nextArea').hidden = items.length === 0;
+  byId('next').replaceChildren();
+  let fromStart = false;
+  for (const item of items) {
+    const button = make('button', item.word + (item.learned ? ' (learned)' : ''));
+    button.onclick = () => finishWord(item.word);
+    byId('next').append(button);
+    if (!item.learned) fromStart = true;
+  }
+  byId('nextNote').textContent = fromStart
+    ? startNote()
+    : 'Learned from sentences you entered.';
+}
+
+function showSaved(data) {
+  const typed = currentWord();
+  const skipped = typed === '' ? 0 : data.total - data.matches;
+  byId('matches').textContent = data.matches.toLocaleString('en-US');
+  byId('skipped').textContent = skipped.toLocaleString('en-US');
+  byId('steps').textContent = data.steps;
+  const letters = typed.slice(0, data.steps).split('').join(' → ');
+  byId('path').textContent = typed === '' ? '' : 'Path: start → ' + letters;
+}
+
+byId('compare').onclick = async () => {
+  if (currentWord() === '') {
+    if (byId('status').className !== 'error') showStatus('Type some letters first.', false);
+    return;
+  }
+  const mine = latest;
+  try {
+    const data = await ask('/compare');
+    if (mine !== latest) return;
+    const times = Math.round(data.scanMs / Math.max(data.trieMs, 0.0001));
+    byId('result').replaceChildren(
+      make('p', 'Trie was about ' + times.toLocaleString('en-US') + 'x faster'),
+      make('p', 'Trie: ' + data.trieMs.toFixed(4) + ' ms (' + data.steps + ' steps)'),
+      make('p', 'Check every word: ' + data.scanMs.toFixed(2) + ' ms (' +
+                data.total.toLocaleString('en-US') + ' words)'),
+      make('p', 'Same suggestions: ' + (data.same ? 'yes' : 'NO'))
+    );
+    byId('result').hidden = false;
+  } catch (error) {
+    showError();
+  }
+};
+
+byId('showAll').onclick = async () => {
+  if (currentWord() === '') {
+    if (byId('status').className !== 'error') showStatus('Type some letters first.', false);
+    return;
+  }
+  const mine = latest;
+  try {
+    const data = await ask('/all');
+    if (mine !== latest) return;
+    byId('all').replaceChildren();
+    for (const word of data.words) byId('all').append(make('div', word));
+    if (data.words.length === 0) byId('all').append(make('div', 'No matches.'));
+    byId('all').hidden = false;
+  } catch (error) {
+    showError();
+  }
+};
+
+byId('reset').onclick = async () => {
+  if (!confirm('Forget all picks, learned words and pairs in every list?')) return;
+  try {
+    const data = await ask('/reset');
+    await update();
+    if (data.ok) showStatus('Everything learned has been cleared.', false);
+    else showStatus('Could not clear the saved file.', true);
+  } catch (error) {
+    showError();
+  }
+};
+
+async function learn() {
+  const text = byId('box').value;
+  if (text.trim() === '' || learning) return;
+  learning = true;
+  try {
+    const data = await ask('/learn', { text: text });
+    if (byId('box').value === text) byId('box').value = '';
+    await update();
+    if (data.newWords.length > 0) showStatus('New word learned: ' + data.newWords.join(', '), false);
+    else if (!data.counted) showStatus('Nothing was saved. Those words cannot be learned.', false);
+    else if (data.skipped) showStatus('Saved, but some words were skipped because they cannot be learned.', false);
+    else showStatus('Sentence saved. A new word is added after two uses.', false);
+  } catch (error) {
+    showError();
+  } finally {
+    learning = false;
+  }
+}
+
+byId('box').addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter' && !event.repeat) learn();
+  if (event.key === 'Tab' && !event.shiftKey) {
+    const typed = currentWord();
+    if (typed === '' || !firstSuggestion.startsWith(typed)) return;
+    event.preventDefault();
+    finishWord(firstSuggestion);
+  }
+});
+
+function changeList() {
+  byId('size').disabled = byId('lang').value !== 'english';
+  byId('note').textContent = NOTES[byId('lang').value];
+  update();
+}
+
+byId('box').addEventListener('input', update);
+byId('box').addEventListener('click', caretMoved);
+byId('box').addEventListener('keyup', event => {
+  if (MOVE_KEYS.includes(event.key)) caretMoved();
+});
+byId('size').addEventListener('change', update);
+byId('lang').addEventListener('change', changeList);
+changeList();
+byId('box').focus();
