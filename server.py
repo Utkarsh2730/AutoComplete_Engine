@@ -14,9 +14,9 @@ MAX_SENTENCE = 500
 CHANGES = ["/pick", "/learn", "/reset"]
 
 PAGES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
-    "/style.css": ("style.css", "text/css; charset=utf-8"),
-    "/script.js": ("script.js", "text/javascript; charset=utf-8"),
+    "/": ("public/index.html", "text/html; charset=utf-8"),
+    "/style.css": ("public/style.css", "text/css; charset=utf-8"),
+    "/script.js": ("public/script.js", "text/javascript; charset=utf-8"),
 }
 
 

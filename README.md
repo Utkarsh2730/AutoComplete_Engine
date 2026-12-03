@@ -56,7 +56,7 @@ For `hel`, the search takes 3 steps and finds 102 matches.
 | `engine.py` | Languages, learning and next words |
 | `storage.py` | Reads and writes `picks.json` |
 | `server.py` | The web server |
-| `index.html`, `style.css`, `script.js` | The page |
+| `public/index.html`, `public/style.css`, `public/script.js` | The page |
 | `api/index.py`, `vercel.json` | The online version |
 | `test_trie.py` | The tests |
 | `build_next_words.py` | Made `sentence_next.tsv` once; not needed to run the app |

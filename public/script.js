@@ -12,6 +12,7 @@ let lastAsked = '';
 let learning = false;
 let waiting = false;
 let tabWaiting = 0;
+let enterWaiting = false;
 let shownFor = 0;
 let canLearn = true;
 
@@ -107,6 +108,7 @@ async function update() {
   const mine = latest;
   lastAsked = placeInText();
   waiting = true;
+  enterWaiting = false;
   clearOldResults();
   const slow = setTimeout(() => showStatus('Searching...', false), 200);
   try {
@@ -122,7 +124,7 @@ async function update() {
     showFixes(data.corrections);
     showNext(data.next);
     showSaved(data);
-    if (tabWaiting === mine) acceptFirst();
+    if (tabWaiting === mine) finishTab();
   } catch (error) {
     if (mine === latest) {
       waiting = false;
@@ -176,6 +178,17 @@ function acceptFirst() {
   if (typed === '' || !firstSuggestion.startsWith(typed)) return false;
   finishWord(firstSuggestion);
   return true;
+}
+
+function finishTab() {
+  const saveAfter = enterWaiting;
+  acceptFirst();
+  if (saveAfter) learn();
+}
+
+function pressEnter() {
+  if (waiting && tabWaiting === latest) enterWaiting = true;
+  else learn();
 }
 
 async function pick(word) {
@@ -324,7 +337,7 @@ async function learn() {
 
 byId('box').addEventListener('keydown', event => {
   if (event.isComposing) return;
-  if (event.key === 'Enter' && !event.repeat) learn();
+  if (event.key === 'Enter' && !event.repeat) pressEnter();
   if (event.key === 'Tab' && !event.shiftKey) {
     if (waiting && currentWord() !== '') {
       event.preventDefault();
