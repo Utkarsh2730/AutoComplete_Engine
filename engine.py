@@ -16,6 +16,7 @@ MIN_PART_LETTERS = 5
 SHORT_PARTS = ["fuck"]
 EDGES = ".,!?;:()\"'“”‘’"
 SENTENCE_ENDS = (".", "!", "?")
+SHORT_FORMS = ["mr", "mrs", "ms", "dr", "prof", "st", "vs"]
 
 
 def file_path(name):
@@ -37,8 +38,11 @@ def split_words(text):
 def split_sentences(text):
     sentences = [[]]
     for part in text.split():
-        sentences[-1] += split_words(part)
-        if part.rstrip(")\"'”’").endswith(SENTENCE_ENDS):
+        words = split_words(part)
+        sentences[-1] += words
+        short_form = words[0] in SHORT_FORMS or "." in words[0]
+        ending = part.rstrip(")\"'”’")
+        if ending.endswith(SENTENCE_ENDS) and not (short_form and ending.endswith(".")):
             sentences.append([])
     return sentences
 
@@ -247,7 +251,7 @@ class WordList:
             starter = self.starter_pairs.get(key, {})
             for word in heaviest_first(starter):
                 strong = size == 2 or starter[word] >= min_weight
-                if strong and word not in seen:
+                if strong and word in self.big.scores and word not in seen:
                     found.append({"word": word, "learned": False})
                     seen.add(word)
         return found
@@ -310,6 +314,7 @@ class Engine:
 
     def __init__(self, save_path):
         self.save_path = save_path
+        self.saved = True
         self.lock = threading.Lock()
         blocked_path = file_path("blocked.txt")
         extra_path = file_path("blocked_extra.txt")
@@ -340,11 +345,12 @@ class Engine:
 
     def pick(self, lang, word):
         if self.lists[lang].pick(word):
-            self.save()
+            return self.save()
+        return True
 
     def learn(self, lang, text):
         new_words = self.lists[lang].learn(text)
-        self.save()
+        self.saved = self.save()
         return new_words
 
     def reset(self):

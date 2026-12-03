@@ -31,7 +31,7 @@ The online version has search, typo help, next words and Compare. Learning, pick
 
 | Requirement | How |
 |---|---|
-| Load a large list with popularity | 99,885 English words and 1,181 Hinglish words, each with a score |
+| Load a large list with popularity | 99,885 English words and 1,211 Hinglish words, each with a score |
 | Find words beginning with the typed letters | The trie follows one branch per letter; "Show all matches" lists every match |
 | Rank suggestions | Times picked, then popularity, then A to Z |
 | Show the work saved | Matches, words never looked at and steps; "Compare speed" times it against checking every word |

@@ -30,6 +30,15 @@ def clean(text, limit):
     return text.strip().lower()[:limit]
 
 
+def clean_sentence(text):
+    text = text.strip().lower()
+    cut = text[:MAX_SENTENCE]
+    if len(text) > MAX_SENTENCE and not text[MAX_SENTENCE].isspace():
+        while cut != "" and not cut[-1].isspace():
+            cut = cut[:-1]
+    return cut
+
+
 class Server(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
     request_queue_size = 50
@@ -100,14 +109,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/compare" and prefix != "":
             return self.compare(trie, prefix)
         if path == "/pick":
-            engine.pick(lang, clean(self.get("word"), MAX_PREFIX))
-            return {"ok": True}
+            saved = engine.pick(lang, clean(self.get("word"), MAX_PREFIX))
+            return {"ok": True, "saved": saved}
         if path == "/learn":
-            text = clean(self.get("text"), MAX_SENTENCE)
+            text = clean_sentence(self.get("text"))
             counted, skipped = word_list.check_words(text)
             new_words = engine.learn(lang, text)
             return {"ok": True, "counted": counted, "skipped": skipped,
-                    "newWords": new_words}
+                    "newWords": new_words, "saved": engine.saved}
         if path == "/reset":
             return {"ok": engine.reset()}
         return None

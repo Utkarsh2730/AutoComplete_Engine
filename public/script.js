@@ -4,6 +4,7 @@ const NOTES = {
 };
 const EDGES = '.,!?;:()"\'“”‘’';
 const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);
+const SAVE_FAILED = 'Could not save to the disk. This will be lost when the server stops.';
 const WAIT_LIMIT = 15000;
 const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 let firstSuggestion = '';
@@ -196,10 +197,12 @@ async function pick(word) {
     byId('box').focus();
     return;
   }
-  finishWord(word);
+  const shown = finishWord(word);
   if (!canLearn) return;
   try {
-    await ask('/pick', { word: word });
+    const data = await ask('/pick', { word: word });
+    await shown;
+    if (!data.saved) showStatus(SAVE_FAILED, true);
   } catch (error) {
     showError();
   }
@@ -216,7 +219,7 @@ function finishWord(word) {
   const caret = spaceAt === -1 ? (before + after).length : spaceAt + 1;
   byId('box').focus();
   byId('box').setSelectionRange(caret, caret);
-  update();
+  return update();
 }
 
 function showFixes(words) {
@@ -255,8 +258,10 @@ function showSaved(data) {
   byId('matches').textContent = data.matches.toLocaleString('en-US');
   byId('skipped').textContent = skipped.toLocaleString('en-US');
   byId('steps').textContent = data.steps;
-  const letters = typed.slice(0, data.steps).split('').join(' → ');
-  byId('path').textContent = typed === '' ? '' : 'Path: start → ' + letters;
+  const found = data.matches > 0 ? data.steps : data.steps - 1;
+  const path = ['start'].concat(typed.slice(0, Math.max(found, 0)).split('')).join(' → ');
+  const missing = data.matches > 0 ? '' : ' (next letter not found)';
+  byId('path').textContent = typed === '' ? '' : 'Path: ' + path + missing;
 }
 
 byId('compare').onclick = async () => {
@@ -324,7 +329,8 @@ async function learn() {
     const data = await ask('/learn', { text: text });
     if (byId('box').value === text) byId('box').value = '';
     await update();
-    if (data.newWords.length > 0) showStatus('New word learned: ' + data.newWords.join(', '), false);
+    if (!data.saved) showStatus(SAVE_FAILED, true);
+    else if (data.newWords.length > 0) showStatus('New word learned: ' + data.newWords.join(', '), false);
     else if (!data.counted) showStatus('Nothing was saved. Those words cannot be learned.', false);
     else if (data.skipped) showStatus('Saved, but some words were skipped because they cannot be learned.', false);
     else showStatus('Sentence saved. A new word is added after two uses.', false);

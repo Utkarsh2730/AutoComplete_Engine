@@ -65,6 +65,7 @@ jaa	700
 jab	700
 jana	700
 jao	700
+ji	700
 kab	700
 kahan	700
 kaise	700
@@ -92,6 +93,7 @@ nahin	700
 par	700
 phir	700
 sab	700
+sirf	700
 tab	700
 tera	700
 tere	700
@@ -110,6 +112,7 @@ uske	700
 uski	700
 usko	700
 wahan	700
+ya	700
 yaar	700
 yahan	700
 aaj	400
@@ -241,6 +244,7 @@ zaroor	400
 aa	200
 aaoge	200
 aapka	200
+aapki	200
 aapse	200
 aaram	200
 aasman	200
@@ -263,10 +267,13 @@ bazaar	200
 bechna	200
 bharosa	200
 bhookh	200
+bhot	200
 billi	200
 birthday	200
+bohot	200
 bol	200
 bulao	200
+bura	200
 bus	200
 call	200
 chaand	200
@@ -280,6 +287,7 @@ chalta	200
 chalte	200
 chidiya	200
 chinta	200
+chota	200
 chutti	200
 class	200
 college	200
@@ -300,6 +308,7 @@ dukh	200
 duniya	200
 exam	200
 film	200
+fir	200
 gaadi	200
 gaana	200
 gaao	200
@@ -309,6 +318,7 @@ garmi	200
 ghoda	200
 glass	200
 gussa	200
+ha	200
 haal	200
 haathi	200
 happy	200
@@ -319,6 +329,8 @@ hawa	200
 hi	200
 himmat	200
 holi	200
+hu	200
+humara	200
 idhar	200
 is	200
 itna	200
@@ -351,9 +363,11 @@ khuli	200
 khush	200
 khushi	200
 kijiye	200
+kisko	200
 kisne	200
 kitab	200
 kutta	200
+kyu	200
 ladke	200
 lag	200
 laga	200
@@ -369,6 +383,7 @@ maaf	200
 maafi	200
 machhli	200
 madad	200
+mai	200
 mandir	200
 mat	200
 mausam	200
@@ -378,6 +393,7 @@ message	200
 milenge	200
 milkar	200
 minute	200
+mobile	200
 mubarak	200
 muskurana	200
 na	200
@@ -385,6 +401,7 @@ nachna	200
 nadi	200
 namaste	200
 neend	200
+nhi	200
 nikal	200
 office	200
 padega	200
@@ -576,6 +593,7 @@ bhura	100
 bijli	100
 bijuli	100
 bimaar	100
+bimar	100
 biryani	100
 bistar	100
 bolega	100
@@ -593,6 +611,7 @@ bolungi	100
 bua	100
 budhape	100
 budhvaar	100
+budhvar	100
 bukhar	100
 chaar	100
 chabi	100
@@ -613,6 +632,7 @@ chalungi	100
 chamach	100
 chandi	100
 chappal	100
+char	100
 chashma	100
 chaudah	100
 chaudi	100
@@ -639,6 +659,8 @@ chhote	100
 chhoti	100
 chitthi	100
 chunav	100
+computer	100
+crore	100
 damaad	100
 dard	100
 darwaza	100
@@ -695,6 +717,7 @@ gobhi	100
 gol	100
 gulabi	100
 guruvaar	100
+guruvar	100
 gyarah	100
 haath	100
 hafte	100
@@ -723,6 +746,7 @@ jaate	100
 jaati	100
 jalebi	100
 janam	100
+janwari	100
 jaunga	100
 jawani	100
 jayega	100
@@ -848,6 +872,7 @@ makkhi	100
 mama	100
 mami	100
 mangalvaar	100
+mangalvar	100
 matar	100
 mauka	100
 mausi	100
@@ -1036,6 +1061,7 @@ rakhungi	100
 rang	100
 rasoi	100
 ravivaar	100
+ravivar	100
 ret	100
 rishta	100
 rishtedaar	100
@@ -1092,8 +1118,10 @@ seedhi	100
 sehat	100
 shabd	100
 shanivaar	100
+shanivar	100
 shanti	100
 shukravaar	100
+shukravar	100
 shuru	100
 sipahi	100
 sochega	100
@@ -1110,7 +1138,9 @@ sochunga	100
 sochungi	100
 solah	100
 somvaar	100
+somvar	100
 sookha	100
+station	100
 sundar	100
 sundarta	100
 sunega	100

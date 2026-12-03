@@ -40,10 +40,13 @@ def delete(path):
     return True
 
 
+MAX_COUNT = 1000000
+
+
 def good_counts(data):
     good = {}
     if isinstance(data, dict):
         for word, count in data.items():
-            if type(count) is int and 1 <= count <= 1000000:
-                good[word] = count
+            if type(count) is int and count >= 1:
+                good[word] = min(count, MAX_COUNT)
     return good

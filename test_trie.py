@@ -10,7 +10,7 @@ import threading
 import storage
 import api.index as online
 from engine import Engine, add_missing, add_missing_keys, load_pairs, load_sentences, split_sentences
-from server import clean, make_server
+from server import clean, clean_sentence, make_server
 from trie import TOP, Trie, load_words, one_change
 
 FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -149,6 +149,11 @@ def test_learning():
         assert "zebra" not in english.pairs
         assert engine.learn("english", "") == []
         assert split_sentences("I like tea. (Zebra!) runs") == [["i", "like", "tea"], ["zebra"], ["runs"]]
+        assert split_sentences("Mr. Rao met Dr. Smith. Then left!") == [
+            ["mr", "rao", "met", "dr", "smith"], ["then", "left"], []]
+        assert split_sentences("the U.S. army e.g. this. ok") == [
+            ["the", "u.s", "army", "e.g", "this"], ["ok"]]
+        assert split_sentences("is it Mr.? yes") == [["is", "it", "mr"], ["yes"]]
         engine.learn("english", "walrus. piano banjo? \"violin!\" cello")
         assert english.pairs["piano"] == {"banjo": 1}
         for word in ["walrus", "banjo", "violin"]:
@@ -292,6 +297,9 @@ def test_two_words_before():
         assert old == {"of": {"the": 2}, "in": {"a": 1}}
         for word in ["know", "help", "thank", "look", "feel", "nice"]:
             assert len(english.next_words([word])) == 5, word
+        english.starter_pairs["walrus"] = {"notinthelist": 9, "boils": 2}
+        assert words_of(english.next_words(["walrus"])) == ["boils"]
+        del english.starter_pairs["walrus"]
         for counts in english.starter_pairs.values():
             for word in counts:
                 assert word not in english.blocked and word != "tom", word
@@ -317,7 +325,7 @@ def test_extra_blocked_words():
             assert word in english.big.scores, word
         for word in ["blowjobz", "blowjobbb", "fuckk", "fuuck", "phuck", "chutiyaa",
                      "bsdkk", "shiiit", "asss", "fukk", "asssssss", "nigagers", "bokob",
-                     "fuckoff", "fuuckoff", "xxbitchxx", "cumslut", "gandmara"]:
+                     "bkl", "bkkl", "fuckoff", "fuuckoff", "xxbitchxx", "cumslut", "gandmara"]:
             assert engine.learn("english", word + " " + word) == [], word
             assert engine.learn("hinglish", word + " " + word) == [], word
         for word in ["blowjob", "niggers", "boobs", "chutiya", "crappy", "harami"]:
@@ -345,6 +353,8 @@ def test_hinglish():
         for word in found:
             assert (word, hinglish.big.scores[word]) in hinglish.words
         assert hinglish.next_words(["of"]) == []
+        for word in ["ji", "sirf", "ya", "nhi", "bura", "mobile", "somvar"]:
+            assert hinglish.big.search(word)[0].count(word) == 1, word
         assert words_of(hinglish.next_words(["kya"]))
         assert words_of(hinglish.next_words(["koi", "baat"]))[0] == "nahi"
         assert hinglish.suggest(hinglish.big, ["mera"], "n")[0][0] == "naam"
@@ -382,8 +392,21 @@ def test_damaged_files():
             assert engine.save()
             assert storage.load(engine.save_path)["english"]["picks"] == {}
             assert engine.lists["english"].pairs == {}
-        counts = {"help": 1000000, "held": 1000001, "hell": 0, "helm": 1}
-        assert storage.good_counts(counts) == {"help": 1000000, "helm": 1}
+        counts = {"help": 1000000, "held": 1000001, "hell": 0, "helm": 1, "hello": True}
+        assert storage.good_counts(counts) == {"help": 1000000, "held": 1000000, "helm": 1}
+
+
+def test_failed_save():
+    with tempfile.TemporaryDirectory() as folder:
+        engine = Engine(os.path.join(folder, "missing", "picks.json"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert engine.pick("english", "help") is False
+            engine.learn("english", "hello")
+        assert engine.saved is False
+        engine.save_path = os.path.join(folder, "picks.json")
+        assert engine.pick("english", "help") is True
+        engine.learn("hinglish", "accha")
+        assert engine.saved is True
 
 
 def ask(port, address, headers={"X-Autocomplete": "yes"}):
@@ -438,9 +461,9 @@ def check_server(port):
     assert b"async function update" in ask(port, "/script.js")[1]
     for private in ["/picks.json", "/server.py", "/words.tsv", "/style.css/x"]:
         assert ask(port, private)[0] == 404
-    assert ask(port, "/pick?word=notarealword")[1] == {"ok": True}
-    assert ask(port, "/pick")[1] == {"ok": True}
-    assert ask(port, "/pick?word=helping")[1] == {"ok": True}
+    assert ask(port, "/pick?word=notarealword")[1] == {"ok": True, "saved": True}
+    assert ask(port, "/pick")[1] == {"ok": True, "saved": True}
+    assert ask(port, "/pick?word=helping")[1] == {"ok": True, "saved": True}
     data = ask(port, "/suggest?prefix=hel&size=10000")[1]
     assert data["suggestions"][0] == "helping"
     assert data["picks"]["helping"] == 1
@@ -454,7 +477,7 @@ def check_server(port):
     assert ask(port, "/suggest?prefix=hello")[1]["picks"]["hello"] == 20
     ask(port, "/learn?text=grumbolt%20is%20here")
     data = ask(port, "/learn?text=grumbolt")[1]
-    assert data == {"ok": True, "counted": True, "skipped": False, "newWords": ["grumbolt"]}
+    assert data == {"ok": True, "counted": True, "skipped": False, "newWords": ["grumbolt"], "saved": True}
     data = ask(port, "/suggest?prefix=gru")[1]
     assert data["picks"]["grumbolt"] == 0 and data["learned"] == ["grumbolt"]
     assert data["learning"] is True
@@ -463,17 +486,23 @@ def check_server(port):
     for text in ["blowjob", "12345", "don't", "blowjobz", "...", ""]:
         data = ask(port, "/learn?text=" + text)[1]
         skipped = text not in ["...", ""]
-        assert data == {"ok": True, "counted": False, "skipped": skipped, "newWords": []}, text
+        assert data == {"ok": True, "counted": False, "skipped": skipped, "newWords": [], "saved": True}, text
     for text in ["hello", "Zzyqx!", "hello%20-%20there"]:
         data = ask(port, "/learn?text=" + text)[1]
         assert data["counted"] is True and data["skipped"] is False, text
     data = ask(port, "/learn?text=blowjob%20hello")[1]
     assert data["counted"] is True and data["skipped"] is True
     assert ask(port, "/suggest?prefix=gru")[1]["suggestions"][0] == "grumbolt"
-    assert ask(port, "/learn")[1] == {"ok": True, "counted": False, "skipped": False, "newWords": []}
+    assert ask(port, "/learn")[1] == {"ok": True, "counted": False, "skipped": False, "newWords": [], "saved": True}
     assert ask(port, "/suggest?prefix=" + "hello" * 11)[1]["steps"] <= 50
     assert clean("A" * 60, 50) == "a" * 50
+    assert clean_sentence("x" * 495 + " hello") == "x" * 495 + " "
+    assert clean_sentence("x" * 494 + " hello") == "x" * 494 + " hello"
+    assert clean_sentence("x" * 500 + " hello") == "x" * 500
+    assert clean_sentence("x" * 600) == ""
     assert ask(port, "/learn?text=" + "a%20" * 3000)[0] == 200
+    data = ask(port, "/learn?text=" + "1" * 498 + "%20hello")[1]
+    assert data["counted"] is False and data["skipped"] is True
     for route in ["/pick?word=help", "/learn?text=help", "/reset"]:
         assert ask(port, route, {})[0] == 403
     for route in ["/", "/suggest?prefix=hel"]:
@@ -542,6 +571,7 @@ def run_all():
     test_extra_blocked_words()
     test_hinglish()
     test_damaged_files()
+    test_failed_save()
     test_server()
     test_online()
     print("All checks passed")
