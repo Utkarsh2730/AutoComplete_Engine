@@ -130,8 +130,8 @@ def load_sentences(path, blocked):
 
 def heaviest_first(weights):
     words = []
-    for word, weight in sorted(weights.items(), key=by_popularity):
-        words.append(word)
+    for item in sorted(weights.items(), key=by_popularity):
+        words.append(item[0])
     return words
 
 

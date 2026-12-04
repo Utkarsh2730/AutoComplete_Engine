@@ -131,7 +131,9 @@ class Handler(BaseHTTPRequestHandler):
         previous = clean(self.get("previous"), MAX_SENTENCE)
         before = split_sentences(previous)[-1]
         if prefix != "":
-            usual, matches, steps = trie.search(prefix)
+            result = trie.search(prefix)
+            matches = result[1]
+            steps = result[2]
             top, fitting = word_list.suggest(trie, before, prefix)
         corrections = trie.corrections(prefix)
         next_words = []
@@ -152,10 +154,9 @@ class Handler(BaseHTTPRequestHandler):
     def compare(self, trie, prefix):
         trie_result, trie_ms = timed(trie.search, prefix)
         scan_result, scan_ms = timed(trie.full_scan, prefix)
-        trie_top, matches, steps = trie_result
-        scan_top, scan_matches = scan_result
-        return {"trieMs": trie_ms, "scanMs": scan_ms, "steps": steps,
-                "total": len(trie.scores), "same": trie_top == scan_top}
+        same = trie_result[0] == scan_result[0]
+        return {"trieMs": trie_ms, "scanMs": scan_ms, "steps": trie_result[2],
+                "total": len(trie.scores), "same": same}
 
     def send_page(self, path):
         name, content_type = PAGES[path]
