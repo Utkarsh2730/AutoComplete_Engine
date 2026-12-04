@@ -1,5 +1,5 @@
 const NOTES = {
-  english: 'English words with their popularity, plus words from PredictEd.',
+  english: '99,885 English words, ranked by popularity.',
   hinglish: 'My own Hinglish list with estimated scores.'
 };
 const EDGES = '.,!?;:()"\'“”‘’';
@@ -156,7 +156,7 @@ function showSuggestions(data) {
     const button = make('button', '');
     button.append(make('b', word.slice(0, typed.length)), word.slice(typed.length));
     if (data.fitting.includes(word)) {
-      button.append(make('small', '(fits the words before)'));
+      button.append(make('small', '(fits the sentence)'));
     }
     if (data.learned.includes(word)) button.append(make('small', '(learned)'));
     const times = data.picks[word];
